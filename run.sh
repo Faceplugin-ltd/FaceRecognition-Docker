@@ -65,4 +65,5 @@ fi
 export LICENSE="${LICENSE:-$(pwd)/license.txt}"
 export LD_LIBRARY_PATH="$(pwd)/lib/cpu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export PORT="${PORT:-${FACESDK_PORT:-8092}}"
+export FACEPLUGIN_TRACK_ATTRIBUTES="${FACEPLUGIN_TRACK_ATTRIBUTES:-1}"
 exec python3 app.py
