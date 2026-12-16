@@ -14,7 +14,7 @@ Jump: [Quick start](#quick-start) · [Get the runtime](#get-the-runtime) · [Sta
 ## Quick start
 
 - [ ] **Docker (recommended):** `docker pull faceplugin/face-recognition:latest`, then `docker run` — [Start the API](#option-a--docker)
-- [ ] **Or native Linux:** download the runtime from [Releases](https://github.com/Faceplugin-ltd/FaceRecognition-Docker/releases/tag/latest) into `lib/cpu/`, then `./run.sh`
+- [ ] **Or native Linux:** download the runtime from [Releases](https://github.com/Faceplugin-ltd/FaceRecognition-Docker/releases/tag/latest) into `lib/cpu/`, then `python3 app.py`
 - [ ] Confirm it is running: `curl -s http://127.0.0.1:8092/api/health` (no license needed yet)
 - [ ] [Contact us](#contact) with your machine code for a license key, then `POST /api/activate`
 - [ ] Enroll your people, then **identify any face against all of them** — [1:N identification](#1n-identification)
@@ -107,14 +107,19 @@ Both editions expose the same API and the same file layout, so you can switch be
 3. Extract it and place the files **directly** in `lib/cpu/`, not in a subfolder:
 
    ```text
-   FaceRecognition-Docker/
-   └── lib/
-       └── cpu/
+   Face-Recognition-Linux/
+   └── lib/cpu/
            ├── libFaceRecognitionSDK.so
-           ├── libfacerec.so
-           ├── far.fpk
-           └── ... (remaining files from the archive)
+           ├── libonnxruntime.so.1
+           ├── libonnxruntime_providers_shared.so
+           └── fpmodels/
+                   ├── det.fpx
+                   ├── lmk.fpx
+                   ├── attr.fpx
+                   └── recog.fpx
    ```
+
+   Recognition-only servers need these four models. No `.dll.a`, source, validation pack, or development key belongs in this repository.
 
 > ⚠️ Move the files up out of any extracted folder, so you do not end up with `lib/cpu/SomeFolder/libFaceRecognitionSDK.so`.
 
@@ -147,11 +152,11 @@ The repository also ships a [`docker-compose.yml`](docker-compose.yml) and a [`D
 
 **Several containers on one host:** to share one machine code and license across containers, see [the docs](https://doc.faceplugin.com/face-recognition-sdk/server-sdk/face-recognition-linux-sdk#run-multiple-containers).
 
-### Option B — Native Linux (`./run.sh`)
+### Option B — Native Linux (`python3 app.py`)
 
 ```bash
 pip3 install -r requirements.txt
-./run.sh
+python3 app.py
 ```
 
 API: **http://127.0.0.1:8092**. The machine code is printed in the terminal.
@@ -162,7 +167,7 @@ Licenses work **offline** and are tied to the machine code of the environment wh
 
 ### How to get a license
 
-1. **Start the server** with Docker or `./run.sh` ([above](#start-the-api)). You do not need a license for the first start.
+1. **Start the server** with Docker or `python3 app.py` ([above](#start-the-api)). You do not need a license for the first start.
 2. **Get your machine code.** It is printed in the startup log, or fetch it with `GET /api/machinecode`.
 3. **Send the machine code to FacePlugin** ([contact us](#contact)). We reply with a license key for that machine code.
 4. **Activate.** Save the license key to `license.txt` in the project root, replacing anything already in the file, then send it to the running server:
@@ -173,7 +178,7 @@ Licenses work **offline** and are tied to the machine code of the environment wh
      --data-binary @license.txt
    ```
 
-   In Docker this command is required, because a detached container does not re-read `license.txt` after it starts. The same command also works with `./run.sh`.
+   In Docker this command is required, because a detached container does not re-read `license.txt` after it starts. The same command also works with `python3 app.py`.
 
 ### License capabilities
 
@@ -315,7 +320,7 @@ Two ways to call the same engine. Full protocol: [https://doc.faceplugin.com](ht
 
 | Path | When to use |
 | ---- | ----------- |
-| **HTTP API** (Docker or `./run.sh`) | Any language. Keep the API running and send images to it. |
+| **HTTP API** (Docker or `python3 app.py`) | Any language. Keep the API running and send images to it. |
 | **`sdk.py`** | Python on the **same** Linux machine as `lib/cpu/`. No HTTP hop. |
 
 **HTTP (any language)**
@@ -327,7 +332,7 @@ Two ways to call the same engine. Full protocol: [https://doc.faceplugin.com](ht
 **Python in-process**
 
 1. Copy [`sdk.py`](sdk.py) and `lib/cpu/` into your project.
-2. Make sure `lib/cpu` is on `LD_LIBRARY_PATH` (that is all `run.sh` does).
+2. Run `python3 app.py`. It restarts once so the dynamic linker sees `lib/cpu`.
 3. Call `get_machine_code` → `activate` → `init_sdk`, then the recognition calls.
 
 The Gradio demo (`demo.py`) is a local test UI. You do not need it in production.

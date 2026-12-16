@@ -20,6 +20,7 @@ import json
 import logging
 import math
 import os
+import sys
 import time
 from pathlib import Path
 
@@ -44,9 +45,9 @@ MAX_UPLOAD_MB = float(os.environ.get("FACESDK_MAX_UPLOAD_MB", "20"))
 _import_root = os.environ.get("FACESDK_IMPORT_ROOT", "").strip()
 IMPORT_ROOT = Path(_import_root).resolve() if _import_root else None
 
-# Make the realtime tracker (VideoWorker) estimate age, gender and emotion.
+# The realtime tracker does not estimate age, gender or emotion.
 # The SDK reads this when the tracking session starts.
-os.environ.setdefault("FACEPLUGIN_TRACK_ATTRIBUTES", "1")
+os.environ["FACEPLUGIN_TRACK_ATTRIBUTES"] = "0"
 
 log = logging.getLogger("face_recognition")
 app = Flask(__name__)
@@ -437,12 +438,9 @@ def tracker_start():
     require_recognition()
     body = _body()
     threshold = _number(body, "threshold", 0.67)
-    # The SDK reads FACEPLUGIN_TRACK_ATTRIBUTES when the tracking session starts and
-    # sizes the age/gender and emotion estimation thread pools from it, so a caller that
-    # does not want those estimates must say so before vw_start, not merely hide them.
-    # Default on, which is what the launchers set, so existing callers are unaffected.
-    attributes = body.get("attributes", True)
-    os.environ["FACEPLUGIN_TRACK_ATTRIBUTES"] = "1" if attributes else "0"
+    # Age, gender and emotion are not part of a tracking frame. The SDK sizes those
+    # estimator threads from this variable at session start, so it has to be off here.
+    os.environ["FACEPLUGIN_TRACK_ATTRIBUTES"] = "0"
     if sdk.vw_start(float(threshold)) != 0:
         raise ApiError(-1, "Could not start the tracker (not supported by this build)")
     database = gallery.tracker_database(float(threshold))
@@ -451,7 +449,7 @@ def tracker_start():
     return ok(
         {
             "threshold": float(threshold),
-            "attributes": bool(attributes),
+            "attributes": False,
             "persons": len(database["names"]),
             "faces": len(database["people"]),
             "names": database["names"],
@@ -533,7 +531,42 @@ def fail(ex: Exception):
 # ---------------------------------------------------------------- startup
 
 
+def _require_docker_launch(example: str) -> None:
+    """Refuse a plain docker run so the license binds to the host machine id."""
+    if not os.path.isfile("/.dockerenv"):
+        return
+    ok = os.path.ismount("/etc/machine-id")
+    try:
+        shm = os.statvfs("/dev/shm")
+        if shm.f_blocks * shm.f_frsize < 1900000 * 1024:
+            ok = False
+    except OSError:
+        ok = False
+    try:
+        cap = int(Path("/proc/1/status").read_text(encoding="utf-8").split("CapEff:")[1].split()[0], 16)
+        if not cap & (1 << 21):
+            ok = False
+    except (OSError, IndexError, ValueError):
+        ok = False
+    if ok:
+        return
+    print(
+        "ERROR: Do not start this image with a plain docker run.\n"
+        "That uses the container's own machine id, so the license machine code is wrong.\n\n"
+        + example,
+        file=sys.stderr,
+    )
+    raise SystemExit(1)
+
+
 def main() -> None:
+    _require_docker_launch(
+        "docker run -d --name faceplugin-face-recognition \\\n"
+        "  --shm-size=2gb --privileged \\\n"
+        "  -p 8092:8092 \\\n"
+        "  -v /etc/machine-id:/etc/machine-id:ro \\\n"
+        "  faceplugin/face-recognition:latest"
+    )
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     port = int(os.environ.get("PORT", os.environ.get("FACESDK_PORT", "8092")))
     host = os.environ.get("FACESDK_BIND_HOST", "127.0.0.1")

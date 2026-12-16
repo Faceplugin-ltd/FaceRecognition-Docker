@@ -13,22 +13,23 @@ WORKDIR /root/facesdk
 COPY requirements.txt .
 RUN pip3 install --no-cache-dir -r requirements.txt
 
-COPY app.py sdk.py gallery.py quality_gate.py openapi.json license_ux.py http_body.py run.sh ./
+COPY app.py sdk.py gallery.py quality_gate.py openapi.json license_ux.py http_body.py ./
 COPY lib ./lib/
 
 ENV LICENSE=/root/facesdk/license.txt
 ENV LD_LIBRARY_PATH=/root/facesdk/lib/cpu
 ENV PORT=8092
 # Published port only works if the process listens on every interface.
-# FACESDK_DOCKER allows that without an API key. Local ./run.sh stays on 127.0.0.1.
+# FACESDK_DOCKER allows that without an API key. A local python3 app.py stays on 127.0.0.1.
 ENV FACESDK_BIND_HOST=0.0.0.0
 ENV FACESDK_DOCKER=1
-RUN chmod +x ./run.sh \
-    && test -f ./lib/cpu/libFaceRecognitionSDK.so \
-    && test -f ./lib/cpu/libfacerec.so \
-    && test -f ./lib/cpu/far.fpk \
-    && test -f ./lib/cpu/libonnxruntime.so \
-    && test -f ./lib/cpu/libonnxruntime_providers_shared.so
+RUN test -f ./lib/cpu/libFaceRecognitionSDK.so \
+    && test -f ./lib/cpu/libonnxruntime.so.1 \
+    && test -f ./lib/cpu/libonnxruntime_providers_shared.so \
+    && test -f ./lib/cpu/fpmodels/det.fpx \
+    && test -f ./lib/cpu/fpmodels/lmk.fpx \
+    && test -f ./lib/cpu/fpmodels/attr.fpx \
+    && test -f ./lib/cpu/fpmodels/recog.fpx
 
-CMD ["./run.sh"]
+CMD ["python3", "app.py"]
 EXPOSE 8092
