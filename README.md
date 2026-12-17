@@ -83,18 +83,13 @@ On-device face recognition + liveness apps for mobile:
 
 ## Get the runtime
 
-Both editions of the engine are published in two places — the Docker image, and the release page for native Linux runs.
+**Docker users can skip this**: the runtime is already inside `faceplugin/face-recognition:latest`.
 
-| Edition | Docker tag | Native runtime |
-| ------- | ---------- | -------------- |
-| **Lite** — the standard recognition engine | `faceplugin/face-recognition:latest` | Lite archive on [Releases](https://github.com/Faceplugin-ltd/FaceRecognition-Docker/releases/tag/latest) |
-| **Plus** — the premium engine, for higher-accuracy deployments | `faceplugin/face-recognition:latest-plus` | Plus archive on [Releases](https://github.com/Faceplugin-ltd/FaceRecognition-Docker/releases/tag/latest) |
+For a native run, `lib/cpu/` is empty on GitHub because the native libraries and model files are too large.
 
-Both editions expose the same API and the same file layout, so you can switch between them without changing your integration.
+**[Download the runtime from Releases](https://github.com/Faceplugin-ltd/FaceRecognition-Docker/releases/tag/latest)**
 
-**Docker** needs no download — the runtime is already inside the image.
-
-**Native Linux** needs the runtime in `lib/cpu/`, which is empty on GitHub because the native libraries and model files are too large:
+The release holds one archive, **`runtime.zip`**.
 
 1. Clone the repo:
 
@@ -103,7 +98,7 @@ Both editions expose the same API and the same file layout, so you can switch be
    cd FaceRecognition-Docker
    ```
 
-2. Download the Lite **or** Plus Linux archive from the release page above.
+2. Open the release page above and download **`runtime.zip`**.
 3. Extract it and place the files **directly** in `lib/cpu/`, not in a subfolder:
 
    ```text
@@ -130,11 +125,7 @@ You do **not** need a license to start the API. The server prints your machine c
 ### Option A — Docker
 
 ```bash
-# Lite edition
 sudo docker pull faceplugin/face-recognition:latest
-
-# or the Plus edition
-sudo docker pull faceplugin/face-recognition:latest-plus
 
 sudo docker run -d --name faceplugin-face-recognition \
   --shm-size=2gb --privileged \
